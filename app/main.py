@@ -2,7 +2,7 @@
 import json
 import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
-
+APP_VERSION = "1.0"
 
 def estado_por_tiempo(milisegundos):
     """Decide si el tiempo de respuesta es aceptable para este ejemplo."""
