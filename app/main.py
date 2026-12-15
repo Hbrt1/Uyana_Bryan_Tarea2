@@ -2,7 +2,7 @@
 import json
 import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
-
+APP_VERSION = "1.0"
 
 def estado_por_tiempo(milisegundos):
     """Decide si el tiempo de respuesta es aceptable para este ejemplo."""
@@ -16,7 +16,12 @@ class Manejador(BaseHTTPRequestHandler):
         if self.path not in ("/", "/salud"):
             self.send_error(404, "Ruta no encontrada")
             return
-        respuesta = {"aplicacion": "portal-pedidos", "estado": "activo", "version": "1.0"}
+        respuesta = {
+            "aplicacion": "portal-pedidos",
+            "estado": "activo",
+            "version": APP_VERSION,
+            "entorno": os.environ.get("APP_ENV", "local")
+        }
         datos = json.dumps(respuesta).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json; charset=utf-8")
