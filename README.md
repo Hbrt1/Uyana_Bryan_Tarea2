@@ -11,41 +11,11 @@ La aplicación lee la variable de entorno `MAINTENANCE_MODE`. Su valor determina
 
 El modo de mantenimiento solo cambia la ruta `/salud`. La ruta `/` continúa respondiendo HTTP 200 con estado `activo`.
 
-### Configurar la variable en PowerShell
-
-Ejecuta estos comandos desde la carpeta del proyecto. La variable debe establecerse antes de iniciar la aplicación y solo se hereda en procesos iniciados desde esa misma sesión de PowerShell.
-
-Para iniciar con el servicio activo:
-
-```powershell
-$env:MAINTENANCE_MODE = "false"
-python -m app.main
-```
-
-Para iniciar en mantenimiento, detén la instancia anterior con `Ctrl+C` y vuelve a iniciar la aplicación:
-
-```powershell
-$env:MAINTENANCE_MODE = "true"
-python -m app.main
-```
-
-Para quitar la variable de la sesión y usar el valor predeterminado:
-
-```powershell
-Remove-Item Env:MAINTENANCE_MODE
-```
-
-La aplicación queda disponible en `http://localhost:8080`. Puedes consultar `/salud` desde otra ventana de PowerShell:
-
-```powershell
-Invoke-RestMethod http://localhost:8080/salud
-```
-
 ### Pruebas automatizadas
 
-Desde la carpeta del proyecto, ejecuta:
+Desde la carpeta del proyecto, ejecuta el conjunto de pruebas:
 
-```powershell
+```text
 python -m unittest discover -s tests -v
 ```
 
@@ -60,4 +30,17 @@ El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 3. Un job posterior descarga y ejecuta ese mismo artefacto, verifica su checksum y commit, y comprueba que `/salud` responda HTTP 200 con `estado: activo`. No vuelve a empaquetar la aplicación.
 4. La preparación de la entrega y la comprobación de la imagen dependen del resultado satisfactorio de esa comprobación.
 
-En la configuración actual, ese job usa `MAINTENANCE_MODE=false` para que la entrega pase. Para reproducir el escenario de mantenimiento activado con pruebas unitarias satisfactorias pero comprobación de entrega fallida, establece ese valor como `'true'` únicamente en el entorno del job que ejecuta el artefacto. Las pruebas unitarias no se ven afectadas; la verificación de `/salud` recibe HTTP 503 y falla porque espera HTTP 200 y `activo`. Los jobs dependientes no se ejecutan.
+### Cambiar el modo para la comprobación de entrega
+
+Para probar ambos resultados en GitHub Actions, cambia el valor de `MAINTENANCE_MODE` en el bloque `env` del paso **Ejecutar y comprobar aplicacion del artefacto** en [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+
+```yaml
+env:
+  APP_ENV: test
+  MAINTENANCE_MODE: 'false'
+```
+
+- Usa `'false'` para que `/salud` responda HTTP 200 con estado `activo` y la comprobación de entrega pase.
+- Cambia únicamente `'false'` por `'true'` para activar mantenimiento. Las pruebas unitarias anteriores siguen pasando; el artefacto responde HTTP 503 con estado `mantenimiento`, por lo que la comprobación de entrega falla y sus jobs dependientes no se ejecutan.
+
+Esta variable está configurada en el job que ejecuta el artefacto; no se cambia en el paso de pruebas unitarias.
