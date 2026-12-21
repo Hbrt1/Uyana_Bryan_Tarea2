@@ -2,36 +2,62 @@
 
 ## Modo de mantenimiento
 
-La aplicación permite activar el modo de mantenimiento mediante la variable de entorno `MAINTENANCE_MODE`. La ruta `/salud` consulta su valor y responde con un estado HTTP y un campo `estado` en el JSON:
+La aplicación lee la variable de entorno `MAINTENANCE_MODE`. Su valor determina la respuesta de `/salud`:
 
-| `MAINTENANCE_MODE` | HTTP | `estado` |
+| Valor | Respuesta HTTP | Campo `estado` |
 |---|---:|---|
-| No definida o `false` | 200 | `activo` |
+| `false` o variable no definida | 200 | `activo` |
 | `true` | 503 | `mantenimiento` |
 
-El modo de mantenimiento afecta únicamente a `/salud`. La ruta `/` continúa respondiendo HTTP 200 con estado `activo`.
+El modo de mantenimiento solo cambia la ruta `/salud`. La ruta `/` continúa respondiendo HTTP 200 con estado `activo`.
 
-### Ejecutar la aplicación
+### Configurar la variable en PowerShell
 
-Desde la carpeta del proyecto, en PowerShell:
+Ejecuta estos comandos desde la carpeta del proyecto. La variable debe establecerse antes de iniciar la aplicación y solo se hereda en procesos iniciados desde esa misma sesión de PowerShell.
+
+Para iniciar con el servicio activo:
+
+```powershell
+$env:MAINTENANCE_MODE = "false"
+python -m app.main
+```
+
+Para iniciar en mantenimiento, detén la instancia anterior con `Ctrl+C` y vuelve a iniciar la aplicación:
 
 ```powershell
 $env:MAINTENANCE_MODE = "true"
 python -m app.main
 ```
 
-Para volver al comportamiento normal, establece `$env:MAINTENANCE_MODE = "false"` o elimina la variable de la sesión.
+Para quitar la variable de la sesión y usar el valor predeterminado:
 
-### Ejecutar las pruebas
+```powershell
+Remove-Item Env:MAINTENANCE_MODE
+```
+
+La aplicación queda disponible en `http://localhost:8080`. Puedes consultar `/salud` desde otra ventana de PowerShell:
+
+```powershell
+Invoke-RestMethod http://localhost:8080/salud
+```
+
+### Pruebas automatizadas
+
+Desde la carpeta del proyecto, ejecuta:
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-Las pruebas existentes se conservan y se agregaron pruebas automatizadas para el modo activo (variable `false` o no definida) y el modo de mantenimiento (`true`).
+Se conservan las pruebas existentes de `estado_por_tiempo` y se prueban ambos resultados HTTP de `/salud`: activo con `false` o variable no definida, y mantenimiento con `true`. También se comprueba que `/` siga activo durante el mantenimiento.
 
-## Verificación en GitHub Actions
+## Flujo de GitHub Actions
 
-El workflow ejecuta las pruebas automatizadas y, si pasan, publica la aplicación comprobada como el artefacto `aplicacion-validada`. Un job posterior descarga y reutiliza ese mismo artefacto —sin volver a empaquetarlo—, comprueba su checksum y que corresponda al commit actual, y ejecuta la aplicación con `MAINTENANCE_MODE=true`.
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
-Este escenario es intencional: las pruebas unitarias deben pasar, pero `/salud` responde HTTP `503` con estado `mantenimiento`. Como la comprobación de entrega espera HTTP `200` y `activo`, falla y los jobs posteriores de preparación de entrega e imagen no se ejecutan.
+1. Compila la aplicación y ejecuta las pruebas unitarias.
+2. Si las pruebas pasan, publica la aplicación comprobada como `aplicacion-validada`, junto con su checksum y el identificador del commit.
+3. Un job posterior descarga y ejecuta ese mismo artefacto, verifica su checksum y commit, y comprueba que `/salud` responda HTTP 200 con `estado: activo`. No vuelve a empaquetar la aplicación.
+4. La preparación de la entrega y la comprobación de la imagen dependen del resultado satisfactorio de esa comprobación.
+
+En la configuración actual, ese job usa `MAINTENANCE_MODE=false` para que la entrega pase. Para reproducir el escenario de mantenimiento activado con pruebas unitarias satisfactorias pero comprobación de entrega fallida, establece ese valor como `'true'` únicamente en el entorno del job que ejecuta el artefacto. Las pruebas unitarias no se ven afectadas; la verificación de `/salud` recibe HTTP 503 y falla porque espera HTTP 200 y `activo`. Los jobs dependientes no se ejecutan.
