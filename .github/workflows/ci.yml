@@ -169,9 +169,67 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  comprobar_aplicacion_validada:
+    name: Probar aplicacion desde artefacto validado
+    needs: [probar_app]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Preparar Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Descargar aplicacion validada
+        uses: actions/download-artifact@v8
+        with:
+          name: aplicacion-validada
+          path: salida/app
+
+      - name: Ejecutar y comprobar aplicacion del artefacto
+        shell: bash
+        env:
+          APP_ENV: test
+          MAINTENANCE_MODE: 'false'
+        run: |
+          set -euo pipefail
+          cd salida/app
+
+          test "$(cat commit.txt)" = "$GITHUB_SHA"
+          sha256sum -c SHA256SUMS
+          tar -xzf portal-pedidos.tgz
+
+          python -m app.main > server.log 2>&1 &
+          SERVER_PID=$!
+          cleanup() {
+            kill "$SERVER_PID" 2>/dev/null || true
+            wait "$SERVER_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for intento in {1..15}; do
+            if curl -sS --max-time 2 \
+              http://127.0.0.1:8080/salud > /dev/null 2>&1; then
+              break
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              cat server.log
+              exit 1
+            fi
+            sleep 1
+          done
+
+          STATUS=$(curl -sS --max-time 5 \
+            -o respuesta.json \
+            -w '%{http_code}' \
+            http://127.0.0.1:8080/salud)
+
+          test "$STATUS" = "200"
+          jq -e '.estado == "activo"' respuesta.json
+
   preparar_artefacto:
     name: Preparar artefacto de entrega
-    needs: [validar_iac, probar_app]
+    needs: [validar_iac, comprobar_aplicacion_validada]
     runs-on: ubuntu-latest
 
     steps:
@@ -213,7 +271,7 @@ jobs:
 
   comprobar_imagen:
     name: Comprobar imagen Docker
-    needs: [validar_iac, probar_app]
+    needs: [validar_iac, comprobar_aplicacion_validada]
     runs-on: ubuntu-latest
 
     steps:
