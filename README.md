@@ -29,3 +29,9 @@ python -m unittest discover -s tests -v
 ```
 
 Las pruebas existentes se conservan y se agregaron pruebas automatizadas para el modo activo (variable `false` o no definida) y el modo de mantenimiento (`true`).
+
+## Verificación en GitHub Actions
+
+El workflow ejecuta las pruebas automatizadas y, si pasan, publica la aplicación comprobada como el artefacto `aplicacion-validada`. Un job posterior descarga y reutiliza ese mismo artefacto —sin volver a empaquetarlo—, comprueba su checksum y que corresponda al commit actual, y ejecuta la aplicación con `MAINTENANCE_MODE=false`. Después verifica que `/salud` responda HTTP `200` y que el JSON indique `estado: activo`.
+
+La preparación de la entrega y la comprobación de la imagen dependen de que esta verificación del artefacto termine correctamente.
