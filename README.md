@@ -1,53 +1,31 @@
-# Semana 1 — Infraestructura reproducible con Bicep
-
-Ejemplo didáctico original de apoyo a los **tres materiales propios** y la **Tarea 1** de la asignatura *Automatización y Entrega Continua en la Nube*. Mantiene el código en GitHub gratuito y utiliza **exclusivamente el entorno autorizado del laboratorio AZ-400** para operaciones de Azure.
-
-## Estructura
-
-- `main.bicep`: parámetros, validación de entornos, nombre estable, etiquetas y módulo reutilizable.
-- `modules/storage.bicep`: cuenta StorageV2 de ejemplo con HTTPS y TLS mínimo.
-- `params/dev.bicepparam` y `params/test.bicepparam`: dos configuraciones de entorno.
+# Tarea Semana 2
 
 ## Modo de mantenimiento
 
-La ruta `/salud` consulta la variable de entorno `MAINTENANCE_MODE`. Si no está definida o tiene el valor `false`, responde HTTP `200` con estado `activo`. Con el valor `true`, responde HTTP `503` con estado `mantenimiento`. El resto de rutas, incluida `/`, conserva su comportamiento habitual.
+La aplicación permite activar el modo de mantenimiento mediante la variable de entorno `MAINTENANCE_MODE`. La ruta `/salud` consulta su valor y responde con un estado HTTP y un campo `estado` en el JSON:
 
-## Prerrequisitos
+| `MAINTENANCE_MODE` | HTTP | `estado` |
+|---|---:|---|
+| No definida o `false` | 200 | `activo` |
+| `true` | 503 | `mantenimiento` |
 
-1. Git y cuenta gratuita GitHub para versionar el código.
-2. VS Code con extensión Bicep y Azure CLI con Bicep habilitado (o las herramientas disponibles en el laboratorio).
-3. Acceso **asignado por la UDLA** al laboratorio AZ-400 «Deployments using Azure Bicep templates». Los estudiantes no necesitan una suscripción personal.
+El modo de mantenimiento afecta únicamente a `/salud`. La ruta `/` continúa respondiendo HTTP 200 con estado `activo`.
 
-## Comprobación local (sin crear recursos)
+### Ejecutar la aplicación
 
-```bash
-az bicep version
-az bicep build --file main.bicep
-az bicep lint --file main.bicep
-az bicep build-params --file params/dev.bicepparam
+Desde la carpeta del proyecto, en PowerShell:
+
+```powershell
+$env:MAINTENANCE_MODE = "true"
+python -m app.main
 ```
 
-> `build` y `lint` son comprobaciones locales. No prueban permisos ni existencia del grupo de recursos.
+Para volver al comportamiento normal, establece `$env:MAINTENANCE_MODE = "false"` o elimina la variable de la sesión.
 
-## Comprobación y ejecución en laboratorio autorizado
+### Ejecutar las pruebas
 
-Reemplazar **`<RG_LAB>`** por el grupo de recursos asignado. Ejecutar solo cuando el laboratorio esté disponible y según sus instrucciones.
-
-```bash
-az account show --output table
-az deployment group validate --resource-group <RG_LAB> --parameters params/dev.bicepparam
-az deployment group what-if --resource-group <RG_LAB> --parameters params/dev.bicepparam
-az deployment group create --resource-group <RG_LAB> --parameters params/dev.bicepparam
+```powershell
+python -m unittest discover -s tests -v
 ```
 
-Para pruebas repetir con `params/test.bicepparam`, únicamente si el entorno de laboratorio lo permite. Guardar evidencias de compilación, linter, `what-if`, despliegue y nombre final del recurso. Repetir `what-if` para observar si existen cambios previstos.
-
-**Precauciones:** `what-if` presenta una predicción y puede generar falsos positivos; no sustituye la validación final. El despliegue consume recursos del laboratorio. Eliminar recursos **solo** siguiendo la política/instrucciones del laboratorio, nunca borrar el grupo de recursos completo sin autorización.
-
-## Referencias
-
-- Qué es Bicep: https://learn.microsoft.com/es-es/azure/azure-resource-manager/bicep/overview
-- Módulos: https://learn.microsoft.com/es-es/azure/azure-resource-manager/bicep/modules
-- Parámetros: https://learn.microsoft.com/es-es/azure/azure-resource-manager/bicep/parameter-files
-- CLI: https://learn.microsoft.com/es-es/azure/azure-resource-manager/bicep/bicep-cli
-- What-if: https://learn.microsoft.com/es-es/azure/azure-resource-manager/bicep/deploy-what-if
+Las pruebas existentes se conservan y se agregaron pruebas automatizadas para el modo activo (variable `false` o no definida) y el modo de mantenimiento (`true`).
