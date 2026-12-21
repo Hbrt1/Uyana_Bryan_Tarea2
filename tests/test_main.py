@@ -1,5 +1,13 @@
+import http.client
+import json
+import os
+import threading
 import unittest
+from http.server import HTTPServer
+from unittest.mock import patch
+
 from app.main import estado_por_tiempo
+from app.main import Manejador
 
 
 class PruebasEstado(unittest.TestCase):
@@ -21,6 +29,57 @@ class PruebasEstado(unittest.TestCase):
             estado_por_tiempo(501),
             "revisar"
         )
+
+
+class PruebasSalud(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.servidor = HTTPServer(("127.0.0.1", 0), Manejador)
+        cls.hilo_servidor = threading.Thread(
+            target=cls.servidor.serve_forever,
+            daemon=True
+        )
+        cls.hilo_servidor.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.servidor.shutdown()
+        cls.hilo_servidor.join()
+        cls.servidor.server_close()
+
+    def solicitar(self, ruta):
+        conexion = http.client.HTTPConnection(
+            "127.0.0.1",
+            self.servidor.server_port
+        )
+        conexion.request("GET", ruta)
+        respuesta = conexion.getresponse()
+        datos = json.loads(respuesta.read().decode("utf-8"))
+        conexion.close()
+        return respuesta.status, datos
+
+    def test_salud_activo_si_false_o_variable_no_definida(self):
+        with patch.dict(os.environ, {"MAINTENANCE_MODE": "false"}):
+            estado_http, respuesta = self.solicitar("/salud")
+            self.assertEqual(estado_http, 200)
+            self.assertEqual(respuesta["estado"], "activo")
+
+        with patch.dict(os.environ):
+            os.environ.pop("MAINTENANCE_MODE", None)
+            estado_http, respuesta = self.solicitar("/salud")
+            self.assertEqual(estado_http, 200)
+            self.assertEqual(respuesta["estado"], "activo")
+
+    def test_salud_en_mantenimiento(self):
+        with patch.dict(os.environ, {"MAINTENANCE_MODE": "true"}):
+            estado_http, respuesta = self.solicitar("/salud")
+            self.assertEqual(estado_http, 503)
+            self.assertEqual(respuesta["estado"], "mantenimiento")
+
+            estado_http, respuesta = self.solicitar("/")
+            self.assertEqual(estado_http, 200)
+            self.assertEqual(respuesta["estado"], "activo")
+
 
 if __name__ == "__main__":
     unittest.main()

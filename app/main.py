@@ -16,14 +16,18 @@ class Manejador(BaseHTTPRequestHandler):
         if self.path not in ("/", "/salud"):
             self.send_error(404, "Ruta no encontrada")
             return
+        en_mantenimiento = (
+            self.path == "/salud"
+            and os.environ.get("MAINTENANCE_MODE", "").strip().lower() == "true"
+        )
         respuesta = {
             "aplicacion": "portal-pedidos",
-            "estado": "activo",
+            "estado": "mantenimiento" if en_mantenimiento else "activo",
             "version": APP_VERSION,
             "entorno": os.environ.get("APP_ENV", "local")
         }
         datos = json.dumps(respuesta).encode("utf-8")
-        self.send_response(200)
+        self.send_response(503 if en_mantenimiento else 200)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(datos)))
         self.end_headers()

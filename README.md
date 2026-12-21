@@ -8,6 +8,10 @@ Ejemplo didáctico original de apoyo a los **tres materiales propios** y la **Ta
 - `modules/storage.bicep`: cuenta StorageV2 de ejemplo con HTTPS y TLS mínimo.
 - `params/dev.bicepparam` y `params/test.bicepparam`: dos configuraciones de entorno.
 
+## Modo de mantenimiento
+
+La ruta `/salud` consulta la variable de entorno `MAINTENANCE_MODE`. Si no está definida o tiene el valor `false`, responde HTTP `200` con estado `activo`. Con el valor `true`, responde HTTP `503` con estado `mantenimiento`. El resto de rutas, incluida `/`, conserva su comportamiento habitual.
+
 ## Prerrequisitos
 
 1. Git y cuenta gratuita GitHub para versionar el código.
