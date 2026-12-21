@@ -44,3 +44,7 @@ env:
 - Cambia únicamente `'false'` por `'true'` para activar mantenimiento. Las pruebas unitarias anteriores siguen pasando; el artefacto responde HTTP 503 con estado `mantenimiento`, por lo que la comprobación de entrega falla y sus jobs dependientes no se ejecutan.
 
 Esta variable está configurada en el job que ejecuta el artefacto; no se cambia en el paso de pruebas unitarias.
+
+### ¿Por qué pueden pasar las pruebas unitarias y fallar la entrega?
+
+Las pruebas unitarias verifican que cada modo funcione como se espera: también consideran correcto que `/salud` devuelva HTTP 503 y `mantenimiento` cuando el modo está activado. La comprobación de entrega tiene otro objetivo: confirma que el artefacto está disponible para uso y exige HTTP 200 con estado `activo`. Por eso, con `MAINTENANCE_MODE: 'true'`, el comportamiento es correcto para la aplicación y las pruebas unitarias pasan, pero la comprobación de disponibilidad falla.
