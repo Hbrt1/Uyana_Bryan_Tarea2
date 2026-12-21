@@ -190,7 +190,7 @@ jobs:
         shell: bash
         env:
           APP_ENV: test
-          MAINTENANCE_MODE: 'true'
+          MAINTENANCE_MODE: 'false'
         run: |
           set -euo pipefail
           cd salida/app
