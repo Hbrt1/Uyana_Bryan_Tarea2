@@ -32,6 +32,6 @@ Las pruebas existentes se conservan y se agregaron pruebas automatizadas para el
 
 ## Verificación en GitHub Actions
 
-El workflow ejecuta las pruebas automatizadas y, si pasan, publica la aplicación comprobada como el artefacto `aplicacion-validada`. Un job posterior descarga y reutiliza ese mismo artefacto —sin volver a empaquetarlo—, comprueba su checksum y que corresponda al commit actual, y ejecuta la aplicación con `MAINTENANCE_MODE=false`. Después verifica que `/salud` responda HTTP `200` y que el JSON indique `estado: activo`.
+El workflow ejecuta las pruebas automatizadas y, si pasan, publica la aplicación comprobada como el artefacto `aplicacion-validada`. Un job posterior descarga y reutiliza ese mismo artefacto —sin volver a empaquetarlo—, comprueba su checksum y que corresponda al commit actual, y ejecuta la aplicación con `MAINTENANCE_MODE=true`.
 
-La preparación de la entrega y la comprobación de la imagen dependen de que esta verificación del artefacto termine correctamente.
+Este escenario es intencional: las pruebas unitarias deben pasar, pero `/salud` responde HTTP `503` con estado `mantenimiento`. Como la comprobación de entrega espera HTTP `200` y `activo`, falla y los jobs posteriores de preparación de entrega e imagen no se ejecutan.

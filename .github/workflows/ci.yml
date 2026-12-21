@@ -170,7 +170,7 @@ jobs:
           retention-days: 7
 
   comprobar_aplicacion_validada:
-    name: Probar aplicacion desde artefacto validado
+    name: Comprobar entrega con mantenimiento activado
     needs: [probar_app]
     runs-on: ubuntu-latest
 
@@ -190,7 +190,7 @@ jobs:
         shell: bash
         env:
           APP_ENV: test
-          MAINTENANCE_MODE: 'false'
+          MAINTENANCE_MODE: 'true'
         run: |
           set -euo pipefail
           cd salida/app
